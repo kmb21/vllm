@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Benchmark Reports</title>
+  <style>
+    :root { --bg:#0f1117; --surface:#1a1d27; --border:#2e3345; --text:#e4e6ed; --text-dim:#8b90a0; --accent:#6c9fff; }
+    body { margin:0; font-family: Arial, sans-serif; background:var(--bg); color:var(--text); padding:32px; }
+    h1 { font-size:22px; margin:0 0 8px; color:var(--accent); }
+    p { color:var(--text-dim); margin:0 0 20px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:12px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+  </style>
+</head>
+<body>
+  <h1>Benchmark Reports</h1>
+  <p>Static HTML summaries generated from the latest metrics runs.</p>
+
+  <div class="card">
+    <div><strong>LLaMA 3.1 8B Instruct</strong></div>
+    <div><a href="./llama_3_1_instruct_results.html">Open report</a></div>
+  </div>
+
+  <div class="card">
+    <div><strong>Mistral 7B Instruct v0.3</strong></div>
+    <div><a href="./mistral_7b_v03_instruct_results.html">Open report</a></div>
+  </div>
+</body>
+</html>

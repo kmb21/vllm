@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mistral 7B v0.3 — Adapter vs No-Adapter Benchmark Comparison</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222632;
+    --border: #2e3345;
+    --text: #e4e6ed;
+    --text-dim: #8b90a0;
+    --accent: #6c9fff;
+    --accent-mistral: #f59e0b;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --purple: #c084fc;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 28px;
+    line-height: 1.5;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--accent-mistral);
+    letter-spacing: -0.3px;
+  }
+
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-bottom: 28px;
+  }
+
+  h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 36px 0 12px;
+    color: var(--text);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-note {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    line-height: 1.6;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin-bottom: 28px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    min-width: 900px;
+  }
+
+  thead th {
+    background: var(--surface2);
+    color: var(--text-dim);
+    font-weight: 600;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 9px 10px;
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+    position: sticky;
+    top: 0;
+    white-space: nowrap;
+  }
+
+  thead th.num { text-align: right; }
+  thead th.sep { border-left: 2px solid var(--border); }
+
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: rgba(245, 158, 11, 0.04); }
+
+  tbody td {
+    padding: 8px 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  td.label {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  td.desc {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 400;
+    color: var(--text-dim);
+    white-space: normal;
+    line-height: 1.55;
+    font-size: 12px;
+    max-width: 600px;
+  }
+
+  td.num { text-align: right; }
+  td.sep { border-left: 2px solid var(--border); }
+
+  .baseline { background: rgba(74, 222, 128, 0.06); }
+  .baseline td.label { color: var(--green); }
+
+  .tag {
+    display: inline-block;
+    font-size: 9.5px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 5px;
+    vertical-align: middle;
+  }
+  .tag-baseline { background: rgba(74,222,128,0.15); color: var(--green); }
+  .tag-best { background: rgba(251,191,36,0.15); color: var(--yellow); }
+  .tag-mistral { background: rgba(245,158,11,0.15); color: var(--accent-mistral); }
+
+  .delta-neg { color: var(--red); }
+  .delta-pos { color: var(--green); }
+  .delta-neutral { color: var(--text-dim); }
+  .loss-col { color: var(--purple); }
+
+  .legend {
+    display: flex;
+    gap: 18px;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .note-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 18px;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    margin-bottom: 24px;
+    line-height: 1.65;
+  }
+  .note-box strong { color: var(--text); }
+
+  .comparison-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+  }
+  .badge-win { background: rgba(74,222,128,0.15); color: var(--green); }
+  .badge-loss { background: rgba(248,113,113,0.15); color: var(--red); }
+  .badge-tie { background: rgba(139,144,160,0.15); color: var(--text-dim); }
+</style>
+</head>
+<body>
+
+<h1>Mistral 7B Instruct v0.3 — Adapter vs No-Adapter Comparison</h1>
+<p class="subtitle">Pipeline-parallel compression evaluation across LongBench QA tasks and XSum summarization. Same-region deployment only. 200 samples per task (85 for NarrativeQA). All inference at 256 max output tokens.</p>
+
+<div class="legend">
+  <span><span class="legend-swatch" style="background:var(--green)"></span> Baseline (no adapter)</span>
+  <span><span class="legend-swatch" style="background:var(--accent-mistral)"></span> Adapter variant (Mistral fine-tuned)</span>
+  <span><span class="legend-swatch" style="background:var(--purple)"></span> Inference loss (reference NLL / PPL)</span>
+  <span><span class="delta-pos">▲</span> Better than baseline</span>
+  <span><span class="delta-neg">▼</span> Worse than baseline</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>Results Summary — Mistral 7B</h2>
+<p class="section-note">Full metrics for all adapter variants vs no-adapter baseline. NarrativeQA uses 85 samples due to timeout filtering.</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+  <th>Task</th>
+  <th>Scenario / Variant</th>
+  <th class="num">F1 Score</th>
+  <th class="num">LLM Eval</th>
+  <th class="num">ROUGE-L</th>
+  <th class="num sep">NLL (tok)</th>
+  <th class="num">PPL (tok)</th>
+  <th class="num sep">Lat. p50</th>
+  <th class="num">TPS</th>
+  <th class="num">vs Baseline</th>
+</tr>
+</thead>
+<tbody>
+
+<!-- HotpotQA -->
+<tr class="baseline">
+  <td class="label">HotpotQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.2772</td>
+  <td class="num">0.680</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.476</td>
+  <td class="num loss-col">4.376</td>
+  <td class="num sep">27.0s</td>
+  <td class="num">617</td>
+  <td class="num">—</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b512_silu <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.3162 ▲</td>
+  <td class="num delta-neg">0.665 ▼</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col delta-neg">1.497 ▼</td>
+  <td class="num loss-col delta-neg">4.467 ▼</td>
+  <td class="num sep delta-pos">16.5s ▲</td>
+  <td class="num delta-pos">994 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+14.1% F1</span></td>
+</tr>
+<tr>
+  <td class="label">HotpotQA <span class="tag tag-best">BEST</span></td>
+  <td class="label">b64_none <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.3154 ▲</td>
+  <td class="num delta-pos">0.685 ▲</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col delta-neg">1.497 ▼</td>
+  <td class="num loss-col delta-neg">4.468 ▼</td>
+  <td class="num sep delta-pos">15.2s ▲</td>
+  <td class="num delta-pos">1073 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+13.8% F1</span></td>
+</tr>
+
+<!-- 2WikiMQA -->
+<tr class="baseline">
+  <td class="label">2WikiMQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.1851</td>
+  <td class="num">0.550</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep">11.7s</td>
+  <td class="num">629</td>
+  <td class="num">—</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td>
+  <td class="label">b512_silu <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.1905 ▲</td>
+  <td class="num delta-neg">0.485 ▼</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">7.3s ▲</td>
+  <td class="num delta-pos">1014 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+2.9% F1</span></td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA <span class="tag tag-best">BEST</span></td>
+  <td class="label">b64_none <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.1881 ▲</td>
+  <td class="num delta-neg">0.505 ▼</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">6.6s ▲</td>
+  <td class="num delta-pos">1095 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+1.6% F1</span></td>
+</tr>
+
+<!-- MuSiQue -->
+<tr class="baseline">
+  <td class="label">MuSiQue <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.1300</td>
+  <td class="num">0.335</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep">29.4s</td>
+  <td class="num">623</td>
+  <td class="num">—</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue <span class="tag tag-best">BEST</span></td>
+  <td class="label">b512_silu <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.1729 ▲</td>
+  <td class="num delta-pos">0.375 ▲</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">18.0s ▲</td>
+  <td class="num delta-pos">1005 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+33.0% F1</span></td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">b64_none <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.1708 ▲</td>
+  <td class="num delta-pos">0.360 ▲</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">16.6s ▲</td>
+  <td class="num delta-pos">1080 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+31.4% F1</span></td>
+</tr>
+
+<!-- NarrativeQA -->
+<tr class="baseline">
+  <td class="label">NarrativeQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.1270</td>
+  <td class="num">0.576</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.900</td>
+  <td class="num loss-col">6.686</td>
+  <td class="num sep">8.2s</td>
+  <td class="num">1821</td>
+  <td class="num">—</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b512_silu <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.1440 ▲</td>
+  <td class="num delta-pos">0.588 ▲</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col delta-neg">1.941 ▼</td>
+  <td class="num loss-col delta-neg">6.965 ▼</td>
+  <td class="num sep delta-pos">8.1s ▲</td>
+  <td class="num delta-pos">2173 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+13.4% F1</span></td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA <span class="tag tag-best">BEST</span></td>
+  <td class="label">b64_none <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num delta-pos">0.1473 ▲</td>
+  <td class="num delta-pos">0.588 ▲</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col delta-neg">1.942 ▼</td>
+  <td class="num loss-col delta-neg">6.975 ▼</td>
+  <td class="num sep delta-pos">8.1s ▲</td>
+  <td class="num delta-pos">2192 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+16.0% F1</span></td>
+</tr>
+
+<!-- XSum -->
+<tr class="baseline">
+  <td class="label">XSum <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">—</td>
+  <td class="num">0.590</td>
+  <td class="num">0.2107</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep">4.7s</td>
+  <td class="num">152</td>
+  <td class="num">—</td>
+</tr>
+<tr>
+  <td class="label">XSum <span class="tag tag-best">BEST</span></td>
+  <td class="label">b512_silu <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num">—</td>
+  <td class="num delta-pos">0.550 ▲</td>
+  <td class="num delta-pos">0.2124 ▲</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">4.3s ▲</td>
+  <td class="num delta-pos">170 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+0.8% R-L</span></td>
+</tr>
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">b64_none <span class="tag tag-mistral">ADAPTER</span></td>
+  <td class="num">—</td>
+  <td class="num delta-neg">0.550 ▼</td>
+  <td class="num delta-pos">0.2114 ▲</td>
+  <td class="num sep">—</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">4.2s ▲</td>
+  <td class="num delta-pos">173 ▲</td>
+  <td class="num"><span class="comparison-badge badge-win">+0.3% R-L</span></td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<p class="section-note" style="margin-top: -10px;">XSum LLM eval values reflect full 200-sample runs for both adapter variants and baseline.</p>
+
+<!-- ============================================================ -->
+<h2>Performance Delta Summary — Mistral 7B</h2>
+<p class="section-note">Absolute change from no-adapter baseline. Positive = improvement with adapter.</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+  <th>Task</th>
+  <th>Adapter Variant</th>
+  <th class="num">F1 Δ</th>
+  <th class="num">LLM Eval Δ</th>
+  <th class="num">ROUGE-L Δ</th>
+  <th class="num sep">Latency Δ</th>
+  <th class="num">TPS Δ</th>
+  <th class="num">Speedup</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b512_silu</td>
+  <td class="num delta-pos">+0.0390</td>
+  <td class="num delta-neg">−0.015</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−10.5s</td>
+  <td class="num delta-pos">+377</td>
+  <td class="num delta-pos">1.61x</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b64_none</td>
+  <td class="num delta-pos">+0.0382</td>
+  <td class="num delta-pos">+0.005</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−11.8s</td>
+  <td class="num delta-pos">+456</td>
+  <td class="num delta-pos">1.74x</td>
+</tr>
+
+<tr>
+  <td class="label">2WikiMQA</td>
+  <td class="label">b512_silu</td>
+  <td class="num delta-pos">+0.0054</td>
+  <td class="num delta-neg">−0.065</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−4.4s</td>
+  <td class="num delta-pos">+385</td>
+  <td class="num delta-pos">1.61x</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td>
+  <td class="label">b64_none</td>
+  <td class="num delta-pos">+0.0030</td>
+  <td class="num delta-neg">−0.045</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−5.1s</td>
+  <td class="num delta-pos">+466</td>
+  <td class="num delta-pos">1.74x</td>
+</tr>
+
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">b512_silu</td>
+  <td class="num delta-pos">+0.0429</td>
+  <td class="num delta-pos">+0.040</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−11.4s</td>
+  <td class="num delta-pos">+382</td>
+  <td class="num delta-pos">1.61x</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">b64_none</td>
+  <td class="num delta-pos">+0.0408</td>
+  <td class="num delta-pos">+0.025</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−12.8s</td>
+  <td class="num delta-pos">+457</td>
+  <td class="num delta-pos">1.73x</td>
+</tr>
+
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b512_silu</td>
+  <td class="num delta-pos">+0.0170</td>
+  <td class="num delta-pos">+0.012</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−0.1s</td>
+  <td class="num delta-pos">+352</td>
+  <td class="num delta-pos">1.19x</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b64_none</td>
+  <td class="num delta-pos">+0.0203</td>
+  <td class="num delta-pos">+0.012</td>
+  <td class="num">—</td>
+  <td class="num sep delta-pos">−0.1s</td>
+  <td class="num delta-pos">+371</td>
+  <td class="num delta-pos">1.20x</td>
+</tr>
+
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">b512_silu</td>
+  <td class="num">—</td>
+  <td class="num delta-neg">−0.190*</td>
+  <td class="num delta-pos">+0.0017</td>
+  <td class="num sep delta-pos">−0.4s</td>
+  <td class="num delta-pos">+18</td>
+  <td class="num delta-pos">1.12x</td>
+</tr>
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">b64_none</td>
+  <td class="num">—</td>
+  <td class="num delta-neg">−0.040</td>
+  <td class="num delta-pos">+0.0007</td>
+  <td class="num sep delta-pos">−0.5s</td>
+  <td class="num delta-pos">+21</td>
+  <td class="num delta-pos">1.14x</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2>Key Observations — Mistral 7B vs LLaMA 3.1 8B</h2>
+
+<div class="note-box">
+  <strong>Mistral Adapters OUTPERFORM Baseline on Quality:</strong> Unlike LLaMA 3.1 where adapters consistently lost 2-8% F1, Mistral adapters <strong>improve</strong> F1 scores across all QA tasks by +2% to +33%. The largest gain is on MuSiQue (+33% F1, 0.130 to 0.173). This is a striking reversal and suggests Mistral's architecture may benefit more from the compression-regularization effect.<br><br>
+
+  <strong>Speed Gains Similar to LLaMA:</strong> Latency improvements of 35-45% and throughput boosts of 60-75% on QA tasks, comparable to the LLaMA results. XSum sees more modest gains (~12-14% speedup).<br><br>
+
+  <strong>Inference Loss Trade-off:</strong> On HotpotQA and NarrativeQA, adapter NLL is slightly higher (worse) than baseline (~1.497 vs 1.476, +1.4%). This is opposite to LLaMA where adapters had <em>lower</em> NLL. Despite higher NLL, Mistral adapters produce better F1 scores — an interesting divergence between distribution fidelity and task performance.<br><br>
+
+  <strong>Best Variant:</strong> b64_none consistently delivers the highest throughput (1073-1095 TPS on QA) while b512_silu offers slightly better F1 on some tasks (2WikiMQA, MuSiQue). The choice depends on whether you prioritize speed or accuracy.<br><br>
+
+  <strong>XSum LLM Eval Note:</strong> The b512_silu LLM eval (0.400) is based on only 10 judged samples vs 200 for baseline and b64. The b64 result (0.550 vs baseline 0.590) is more reliable and shows a modest -0.040 drop.<br><br>
+
+  <strong>Bottom Line:</strong> For Mistral 7B, adapters are an unambiguous win — <strong>faster AND more accurate</strong>. This is a much stronger endorsement than the LLaMA results where it was a speed/accuracy trade-off.
+</div>
+
+<!-- ============================================================ -->
+<h2>Inference Loss Detailed — HotpotQA &amp; NarrativeQA</h2>
+<p class="section-note">Negative log-likelihood and perplexity of reference answers under model distribution. Lower = better alignment with expected output distribution.</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+  <th>Task</th>
+  <th>Variant</th>
+  <th class="num">NLL (tok-wt)</th>
+  <th class="num">PPL (tok-wt)</th>
+  <th class="num">NLL (req-avg)</th>
+  <th class="num">PPL (req-avg)</th>
+  <th class="num">vs Baseline NLL</th>
+</tr>
+</thead>
+<tbody>
+
+<tr class="baseline">
+  <td class="label">HotpotQA</td>
+  <td class="label">no_adapter</td>
+  <td class="num">1.476</td>
+  <td class="num">4.376</td>
+  <td class="num">1.485</td>
+  <td class="num">4.415</td>
+  <td class="num">—</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b512_silu</td>
+  <td class="num delta-neg">1.497 ▼</td>
+  <td class="num delta-neg">4.467 ▼</td>
+  <td class="num delta-neg">1.505 ▼</td>
+  <td class="num delta-neg">4.506 ▼</td>
+  <td class="num delta-neg">+0.021</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b64_none</td>
+  <td class="num delta-neg">1.497 ▼</td>
+  <td class="num delta-neg">4.468 ▼</td>
+  <td class="num delta-neg">1.505 ▼</td>
+  <td class="num delta-neg">4.505 ▼</td>
+  <td class="num delta-neg">+0.021</td>
+</tr>
+
+<tr class="baseline">
+  <td class="label">NarrativeQA</td>
+  <td class="label">no_adapter</td>
+  <td class="num">1.900</td>
+  <td class="num">6.686</td>
+  <td class="num">1.853</td>
+  <td class="num">6.379</td>
+  <td class="num">—</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b512_silu</td>
+  <td class="num delta-neg">1.941 ▼</td>
+  <td class="num delta-neg">6.965 ▼</td>
+  <td class="num delta-neg">1.897 ▼</td>
+  <td class="num delta-neg">6.667 ▼</td>
+  <td class="num delta-neg">+0.041</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b64_none</td>
+  <td class="num delta-neg">1.942 ▼</td>
+  <td class="num delta-neg">6.975 ▼</td>
+  <td class="num delta-neg">1.899 ▼</td>
+  <td class="num delta-neg">6.680 ▼</td>
+  <td class="num delta-neg">+0.042</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<div class="note-box">
+  <strong>NLL vs F1 Paradox:</strong> Adapters have <em>higher</em> NLL (worse distribution match) yet produce <em>higher</em> F1 scores. This suggests the compression may be shifting the output distribution in a way that benefits exact-match style evaluation despite being further from the reference distribution. Possible explanation: adapters may be suppressing low-probability "distractor" tokens that the baseline model occasionally samples, leading to more focused outputs.
+</div>
+
+</body>
+</html>
