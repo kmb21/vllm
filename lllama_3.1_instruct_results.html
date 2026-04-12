@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adapter vs No-Adapter Benchmark Comparison</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222632;
+    --border: #2e3345;
+    --text: #e4e6ed;
+    --text-dim: #8b90a0;
+    --accent: #6c9fff;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --purple: #c084fc;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 28px;
+    line-height: 1.5;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--accent);
+    letter-spacing: -0.3px;
+  }
+
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-bottom: 28px;
+  }
+
+  h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 36px 0 12px;
+    color: var(--text);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-note {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    line-height: 1.6;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin-bottom: 28px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    min-width: 900px;
+  }
+
+  thead th {
+    background: var(--surface2);
+    color: var(--text-dim);
+    font-weight: 600;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 9px 10px;
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+    position: sticky;
+    top: 0;
+    white-space: nowrap;
+  }
+
+  thead th.num { text-align: right; }
+  thead th.sep { border-left: 2px solid var(--border); }
+
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: rgba(108, 159, 255, 0.04); }
+
+  tbody td {
+    padding: 8px 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  td.label {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  td.desc {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 400;
+    color: var(--text-dim);
+    white-space: normal;
+    line-height: 1.55;
+    font-size: 12px;
+    max-width: 600px;
+  }
+
+  td.num { text-align: right; }
+  td.sep { border-left: 2px solid var(--border); }
+
+  .baseline { background: rgba(74, 222, 128, 0.06); }
+  .baseline td.label { color: var(--green); }
+
+  .tag {
+    display: inline-block;
+    font-size: 9.5px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 5px;
+    vertical-align: middle;
+  }
+  .tag-baseline { background: rgba(74,222,128,0.15); color: var(--green); }
+  .tag-best { background: rgba(251,191,36,0.15); color: var(--yellow); }
+
+  .delta-neg { color: var(--red); }
+  .delta-pos { color: var(--green); }
+  .delta-neutral { color: var(--text-dim); }
+  .loss-col { color: var(--purple); }
+
+  .legend {
+    display: flex;
+    gap: 18px;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .note-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 18px;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    margin-bottom: 24px;
+    line-height: 1.65;
+  }
+  .note-box strong { color: var(--text); }
+
+  /* Key table specific styling */
+  table.key-table {
+    min-width: 700px;
+  }
+  table.key-table td {
+    white-space: normal;
+    vertical-align: top;
+  }
+  table.key-table td.label {
+    min-width: 140px;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+  table.key-table td.range {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--text);
+    min-width: 100px;
+    white-space: nowrap;
+  }
+  table.key-table td.task-scope {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--yellow);
+    min-width: 120px;
+    white-space: nowrap;
+  }
+  table.key-table thead th {
+    font-size: 10px;
+  }
+  .category-row td {
+    background: var(--surface2);
+    font-family: 'IBM Plex Sans', sans-serif !important;
+    font-weight: 700 !important;
+    font-size: 11px !important;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-dim) !important;
+    padding: 10px 10px 6px !important;
+    border-bottom: 2px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<h1>LLaMA 3.1 8B Instruct — Adapter vs No-Adapter Comparison</h1>
+<p class="subtitle">Pipeline-parallel compression evaluation across LongBench QA tasks and XSum summarization. 200 samples per task. All inference at 256 max output tokens.</p>
+
+<div class="legend">
+  <span><span class="legend-swatch" style="background:var(--green)"></span> Baseline (no adapter)</span>
+  <span><span class="legend-swatch" style="background:var(--yellow)"></span> Best adapter variant</span>
+  <span><span class="legend-swatch" style="background:var(--purple)"></span> Inference loss (reference NLL / PPL)</span>
+  <span><span class="delta-neg">▼</span> Quality drop vs baseline</span>
+</div>
+
+<!-- ============================================================ -->
+<h2>Metrics Key</h2>
+<p class="section-note">Definitions, calculation methods, and interpretation guidance for every metric in this report.</p>
+
+<div class="table-wrap">
+<table class="key-table">
+<thead>
+<tr>
+  <th>Metric</th>
+  <th>Applied To</th>
+  <th>Range</th>
+  <th>How It Is Calculated</th>
+  <th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+
+<tr class="category-row"><td colspan="5">Quality — Task Accuracy Metrics</td></tr>
+
+<tr>
+  <td class="label">qa_f1_score</td>
+  <td class="task-scope">LongBench QA</td>
+  <td class="range">0.0 – 1.0</td>
+  <td class="desc">Bag-of-words F1 between the model's response and the expected answer, using the exact normalization from lm-eval-harness longbench/metrics.py: (1) lowercase, (2) remove punctuation, (3) remove articles (a/an/the), (4) collapse whitespace, (5) split into token lists, (6) compute precision = overlap / len(prediction), recall = overlap / len(ground_truth), F1 = 2PR/(P+R) using Counter intersection. Averaged across all samples.</td>
+  <td class="desc">Higher = better. Measures token-level overlap between prediction and reference. Sensitive to response verbosity — long rambling answers dilute precision. </td>
+</tr>
+
+<tr>
+  <td class="label">LLM Eval Score</td>
+  <td class="task-scope">All tasks</td>
+  <td class="range">0.0 – 1.0</td>
+  <td class="desc">GPT-4.1-mini judges each response as correct (yes) or incorrect (no) given the prompt, expected answer, and model response. The score is the fraction of "yes" judgments out of 200 samples. The judge uses a system prompt instructing it to accept paraphrases, aliases, equivalent names, reordered wording, and concise answers that preserve meaning. It rejects wrong, incomplete, self-contradictory, evasive, or tangentially-related responses. Returns structured JSON with a verdict and reasoning.</td>
+  <td class="desc">Higher = better. Captures semantic correctness beyond token overlap — a response saying "NYC" when the answer is "New York City" scores 0.0 on F1 but 1.0 on LLM eval. More robust to verbosity than F1 since the judge evaluates meaning rather than token matching. The main limitation is noise from the judge model itself (~2-5% variance across runs).</td>
+</tr>
+
+<tr>
+  <td class="label">ROUGE-1</td>
+  <td class="task-scope">XSum</td>
+  <td class="range">0.0 – 1.0</td>
+  <td class="desc">Unigram overlap F-measure between the model's response and the reference summary, computed by the rouge-score Python library with stemming enabled.</td>
+  <td class="desc">Higher = better. Measures word-level recall and precision against the reference. ROUGE-1 captures content coverage — whether the key terms from the reference appear in the model's output.</td>
+</tr>
+
+<tr>
+  <td class="label">ROUGE-2</td>
+  <td class="task-scope">XSum</td>
+  <td class="range">0.0 – 1.0</td>
+  <td class="desc">Bigram overlap F-measure. Same truncation and library as ROUGE-1, but counts contiguous 2-word sequences.</td>
+  <td class="desc">Higher = better. Captures phrasing similarity — not just that the right words appear, but that they appear in similar order. Typically much lower than ROUGE-1 since exact bigram matches are harder to achieve.</td>
+</tr>
+
+<tr>
+  <td class="label">ROUGE-L</td>
+  <td class="task-scope">XSum</td>
+  <td class="range">0.0 – 1.0</td>
+  <td class="desc">Longest common subsequence F-measure. Finds the longest sequence of words appearing in both texts (not necessarily contiguous) and computes precision/recall from its length. Same truncation as ROUGE-1/2.</td>
+  <td class="desc">Higher = better. The primary XSum metric. Captures sentence-level structural similarity.</td>
+</tr>
+
+<tr class="category-row"><td colspan="5">Quality — Inference Loss (Distribution Fidelity)</td></tr>
+
+<tr>
+  <td class="label">NLL (tok-weighted)</td>
+  <td class="task-scope">HotpotQA, NarrativeQA</td>
+  <td class="range">0.0 – ∞</td>
+  <td class="desc">Negative log-likelihood of the reference (expected) answer tokens under the model's output distribution, averaged across all tokens with equal weight per token. Computed by feeding each prompt through the model and collecting logprobs for each token of the known-correct answer. Token-weighted means: NLL = sum(nll_per_token) / total_token_count.</td>
+  
+  <td class="desc">Lower = better. Measures how well the model's predicted probability distribution aligns with the reference answer, independent of what text it actually generates. A model that assigns high probability to the correct answer tokens will have low NLL even if its greedy decode produces different text. This is the most direct measure of whether the adapter preserves the original model's internal knowledge.</td>
+</tr>
+
+<tr>
+  <td class="label">PPL (tok-weighted)</td>
+  <td class="task-scope">HotpotQA, NarrativeQA</td>
+  <td class="range">1.0 – ∞</td>
+  <td class="desc">Perplexity = exp(NLL_token_weighted). An exponentiated form of NLL that can be interpreted as the effective number of equally-likely choices the model is considering at each token position.</td>
+  <td class="desc">Lower = better. PPL of 2.72 means the model is, on average, as uncertain as if it were choosing between ~2.7 equally probable options at each token. Easier to interpret magnitude differences than raw NLL. A PPL of 1.0 would mean perfect prediction.</td>
+</tr>
+
+<tr>
+  <td class="label">NLL (req-avg)</td>
+  <td class="task-scope">HotpotQA, NarrativeQA</td>
+  <td class="range">0.0 – ∞</td>
+  <td class="desc">Same negative log-likelihood computation, but averaged per-request first, then averaged across requests. This gives equal weight to each sample regardless of answer length: NLL = mean(nll_per_request) where each request's NLL is mean(nll_per_token_in_that_request).</td>
+  <td class="desc">Lower = better. Compared to token-weighted NLL, this prevents samples with long answers from dominating the average. If token-weighted and request-averaged NLL diverge significantly, it indicates that answer length varies a lot and the model performs differently on short vs long answers.</td>
+</tr>
+
+<tr>
+  <td class="label">PPL (req-avg)</td>
+  <td class="task-scope">HotpotQA, NarrativeQA</td>
+  <td class="range">1.0 – ∞</td>
+  <td class="desc">Perplexity = exp(NLL_request_averaged). Per-request perplexity averaged across all requests.</td>
+  <td class="desc">Lower = better. Same interpretation as token-weighted PPL but with equal weighting per sample.</td>
+</tr>
+
+<tr class="category-row"><td colspan="5">Performance — Latency & Throughput</td></tr>
+
+<tr>
+  <td class="label">Latency p50</td>
+  <td class="task-scope">All tasks</td>
+  <td class="range">0s – ∞</td>
+  <td class="desc">Median (50th percentile) end-to-end request latency in seconds, measured from request submission to final response token. Includes prompt processing (prefill) and all output token generation (decode).</td>
+  <td class="desc">Lower = better. The median gives a robust central estimate unaffected by outlier requests. For same-region deployment, adapter models consistently show lower latency than no-adapter because the compressed activations reduce inter-node transfer volume.</td>
+</tr>
+
+<tr>
+  <td class="label">Throughput (tps)</td>
+  <td class="task-scope">All tasks</td>
+  <td class="range">0 – ∞</td>
+  <td class="desc">Total token throughput in tokens per second = (prompt_tokens + completion_tokens) / total_elapsed_seconds across all 200 requests processed sequentially.</td>
+  <td class="desc">Higher = better. Measures aggregate processing speed including both prompt ingestion and response generation. Higher throughput with adapter reflects the reduced inter-node communication overhead from activation compression.</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2>Same-Region Deployment — Full Metrics</h2>
+<p class="section-note">Both pipeline stages on GPUs in the same region. Inference loss measured on reference tokens (lower NLL = better preservation of original model distribution).</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+  <th>Task</th>
+  <th>Scenario / Variant</th>
+  <th class="num">qa_f1</th>
+  <th class="num">LLM Eval</th>
+  <th class="num">ROUGE-L</th>
+  <th class="num sep">NLL (tok)</th>
+  <th class="num">PPL (tok)</th>
+  <th class="num">NLL (req)</th>
+  <th class="num">PPL (req)</th>
+  <th class="num sep">Lat. p50</th>
+  <th class="num">tps</th>
+</tr>
+</thead>
+<tbody>
+
+<!-- HotpotQA same_region -->
+<tr class="baseline">
+  <td class="label">HotpotQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.1022</td>
+  <td class="num">0.690</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.054</td>
+  <td class="num loss-col">2.869</td>
+  <td class="num loss-col">1.146</td>
+  <td class="num loss-col">3.147</td>
+  <td class="num sep">30.0s</td>
+  <td class="num">474</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b512_len2048_none</td>
+  <td class="num">0.0993</td>
+  <td class="num">0.680</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">21.5s</td>
+  <td class="num">653</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b512_len512_none</td>
+  <td class="num">0.0997</td>
+  <td class="num">0.670</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.002</td>
+  <td class="num loss-col">2.725</td>
+  <td class="num loss-col">1.086</td>
+  <td class="num loss-col">2.961</td>
+  <td class="num sep">21.6s</td>
+  <td class="num">651</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">b512_len512_silu</td>
+  <td class="num">0.0972</td>
+  <td class="num">0.680</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.002</td>
+  <td class="num loss-col">2.725</td>
+  <td class="num loss-col">1.085</td>
+  <td class="num loss-col">2.960</td>
+  <td class="num sep">21.5s</td>
+  <td class="num">652</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA <span class="tag tag-best">BEST</span></td>
+  <td class="label">b64_len512_none</td>
+  <td class="num">0.0990</td>
+  <td class="num">0.700</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.023</td>
+  <td class="num loss-col">2.780</td>
+  <td class="num loss-col">1.108</td>
+  <td class="num loss-col">3.029</td>
+  <td class="num sep">20.5s</td>
+  <td class="num">684</td>
+</tr>
+
+<!-- 2WikiMQA same_region -->
+<tr class="baseline">
+  <td class="label">2WikiMQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.0977</td>
+  <td class="num">0.530</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">17.2s</td>
+  <td class="num">399</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td>
+  <td class="label">b512_len2048_none</td>
+  <td class="num">0.0926</td>
+  <td class="num">0.495</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">13.5s</td>
+  <td class="num">514</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td>
+  <td class="label">b512_len512_none</td>
+  <td class="num">0.0905</td>
+  <td class="num">0.520</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">13.5s</td>
+  <td class="num">514</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td>
+  <td class="label">b512_len512_silu</td>
+  <td class="num">0.0924</td>
+  <td class="num">0.505</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">13.6s</td>
+  <td class="num">512</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA <span class="tag tag-best">BEST</span></td>
+  <td class="label">b64_len512_none</td>
+  <td class="num">0.0901</td>
+  <td class="num">0.535</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">13.1s</td>
+  <td class="num">533</td>
+</tr>
+
+<!-- MuSiQue same_region -->
+<tr class="baseline">
+  <td class="label">MuSiQue <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.0796</td>
+  <td class="num">0.400</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">33.1s</td>
+  <td class="num">497</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">b512_len2048_none</td>
+  <td class="num">0.0743</td>
+  <td class="num">0.390</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">23.4s</td>
+  <td class="num">697</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">b512_len512_none</td>
+  <td class="num">0.0751</td>
+  <td class="num">0.355</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">23.4s</td>
+  <td class="num">697</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">b512_len512_silu</td>
+  <td class="num">0.0716</td>
+  <td class="num">0.370</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">23.5s</td>
+  <td class="num">695</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">b64_len512_none</td>
+  <td class="num">0.0678</td>
+  <td class="num">0.380</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">22.2s</td>
+  <td class="num">734</td>
+</tr>
+
+<!-- NarrativeQA same_region -->
+<tr class="baseline">
+  <td class="label">NarrativeQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.1335</td>
+  <td class="num">0.655</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.979</td>
+  <td class="num loss-col">7.237</td>
+  <td class="num loss-col">1.908</td>
+  <td class="num loss-col">6.742</td>
+  <td class="num sep">20.7s</td>
+  <td class="num">855</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b512_len2048_none</td>
+  <td class="num">0.1308</td>
+  <td class="num">0.655</td>
+  <td class="num">—</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">8.7s</td>
+  <td class="num">2816</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b512_len512_none</td>
+  <td class="num">0.1339</td>
+  <td class="num">0.665</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.975</td>
+  <td class="num loss-col">7.206</td>
+  <td class="num loss-col">1.917</td>
+  <td class="num loss-col">6.804</td>
+  <td class="num sep">14.6s</td>
+  <td class="num">1250</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA <span class="tag tag-best">BEST</span></td>
+  <td class="label">b512_len512_silu</td>
+  <td class="num">0.1396</td>
+  <td class="num">0.660</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.971</td>
+  <td class="num loss-col">7.177</td>
+  <td class="num loss-col">1.913</td>
+  <td class="num loss-col">6.775</td>
+  <td class="num sep">14.6s</td>
+  <td class="num">1258</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">b64_len512_none</td>
+  <td class="num">0.1229</td>
+  <td class="num">0.680</td>
+  <td class="num">—</td>
+  <td class="num sep loss-col">1.980</td>
+  <td class="num loss-col">7.243</td>
+  <td class="num loss-col">1.926</td>
+  <td class="num loss-col">6.863</td>
+  <td class="num sep">14.6s</td>
+  <td class="num">1316</td>
+</tr>
+
+<!-- XSum same_region -->
+<tr class="baseline">
+  <td class="label">XSum <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">—</td>
+  <td class="num">0.405</td>
+  <td class="num">0.220</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">8.1s</td>
+  <td class="num">92</td>
+</tr>
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">b512_len2048_none</td>
+  <td class="num">—</td>
+  <td class="num">0.435</td>
+  <td class="num">0.209</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">7.8s</td>
+  <td class="num">97</td>
+</tr>
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">b512_len512_none</td>
+  <td class="num">—</td>
+  <td class="num">0.400</td>
+  <td class="num">0.209</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">7.8s</td>
+  <td class="num">97</td>
+</tr>
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">b512_len512_silu</td>
+  <td class="num">—</td>
+  <td class="num">0.390</td>
+  <td class="num">0.209</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">7.8s</td>
+  <td class="num">97</td>
+</tr>
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">b64_len512_none</td>
+  <td class="num">—</td>
+  <td class="num">0.415</td>
+  <td class="num">0.205</td>
+  <td class="num sep">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+  <td class="num sep">7.8s</td>
+  <td class="num">97</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2>Cross-Region Deployment</h2>
+<p class="section-note">Pipeline stages on GPUs in different regions (high inter-node latency). Only one adapter variant (b512_len512_silu) tested.</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+  <th>Task</th>
+  <th>Scenario / Variant</th>
+  <th class="num">qa_f1</th>
+  <th class="num">LLM Eval</th>
+  <th class="num">ROUGE-L</th>
+  <th class="num sep">Lat. p50</th>
+  <th class="num">tps</th>
+</tr>
+</thead>
+<tbody>
+
+<tr class="baseline">
+  <td class="label">HotpotQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.1022</td>
+  <td class="num">0.675</td>
+  <td class="num">—</td>
+  <td class="num sep">89.4s</td>
+  <td class="num">149</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td>
+  <td class="label">adapter (silu)</td>
+  <td class="num">0.0972</td>
+  <td class="num">0.660</td>
+  <td class="num">—</td>
+  <td class="num sep">80.1s</td>
+  <td class="num">164</td>
+</tr>
+
+<tr class="baseline">
+  <td class="label">2WikiMQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.0977</td>
+  <td class="num">0.510</td>
+  <td class="num">—</td>
+  <td class="num sep">73.0s</td>
+  <td class="num">99</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td>
+  <td class="label">adapter (silu)</td>
+  <td class="num">0.0924</td>
+  <td class="num">0.510</td>
+  <td class="num">—</td>
+  <td class="num sep">69.4s</td>
+  <td class="num">104</td>
+</tr>
+
+<tr class="baseline">
+  <td class="label">MuSiQue <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.0796</td>
+  <td class="num">0.395</td>
+  <td class="num">—</td>
+  <td class="num sep">93.2s</td>
+  <td class="num">168</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td>
+  <td class="label">adapter (silu)</td>
+  <td class="num">0.0716</td>
+  <td class="num">0.365</td>
+  <td class="num">—</td>
+  <td class="num sep">82.2s</td>
+  <td class="num">191</td>
+</tr>
+
+<tr class="baseline">
+  <td class="label">NarrativeQA <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">0.1335</td>
+  <td class="num">0.655</td>
+  <td class="num">—</td>
+  <td class="num sep">30.6s</td>
+  <td class="num">697</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td>
+  <td class="label">adapter (silu)</td>
+  <td class="num">0.1432</td>
+  <td class="num">0.640</td>
+  <td class="num">—</td>
+  <td class="num sep">31.1s</td>
+  <td class="num">763</td>
+</tr>
+
+<tr class="baseline">
+  <td class="label">XSum <span class="tag tag-baseline">BASE</span></td>
+  <td class="label">no_adapter</td>
+  <td class="num">—</td>
+  <td class="num">0.395</td>
+  <td class="num">0.220</td>
+  <td class="num sep">62.0s</td>
+  <td class="num">12</td>
+</tr>
+<tr>
+  <td class="label">XSum</td>
+  <td class="label">adapter (silu)</td>
+  <td class="num">—</td>
+  <td class="num">0.395</td>
+  <td class="num">0.209</td>
+  <td class="num sep">61.7s</td>
+  <td class="num">12</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2>Quality Delta Summary — Same-Region (Adapter vs Baseline)</h2>
+<p class="section-note">Relative change from no-adapter baseline. Negative = quality loss from compression. Inference loss delta: negative NLL Δ = adapter better preserves reference distribution than baseline.</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+  <th>Task</th>
+  <th>Adapter Variant</th>
+  <th class="num">F1 Δ (%)</th>
+  <th class="num">LLM Eval Δ</th>
+  <th class="num sep">NLL Δ (tok)</th>
+  <th class="num">PPL Δ (tok)</th>
+  <th class="num sep">Speedup</th>
+</tr>
+</thead>
+<tbody>
+
+<tr>
+  <td class="label">HotpotQA</td><td class="label">b512_len512_none</td>
+  <td class="num delta-neg">−2.4%</td>
+  <td class="num delta-neg">−0.020</td>
+  <td class="num sep delta-pos">−0.052</td>
+  <td class="num delta-pos">−0.145</td>
+  <td class="num sep delta-pos">1.39×</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td><td class="label">b512_len512_silu</td>
+  <td class="num delta-neg">−4.9%</td>
+  <td class="num delta-neg">−0.010</td>
+  <td class="num sep delta-pos">−0.052</td>
+  <td class="num delta-pos">−0.145</td>
+  <td class="num sep delta-pos">1.39×</td>
+</tr>
+<tr>
+  <td class="label">HotpotQA</td><td class="label">b64_len512_none</td>
+  <td class="num delta-neg">−3.2%</td>
+  <td class="num delta-pos">+0.010</td>
+  <td class="num sep delta-pos">−0.031</td>
+  <td class="num delta-pos">−0.089</td>
+  <td class="num sep delta-pos">1.46×</td>
+</tr>
+
+<tr>
+  <td class="label">2WikiMQA</td><td class="label">b512_len512_none</td>
+  <td class="num delta-neg">−7.4%</td>
+  <td class="num delta-neg">−0.010</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.27×</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td><td class="label">b512_len512_silu</td>
+  <td class="num delta-neg">−5.4%</td>
+  <td class="num delta-neg">−0.025</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.27×</td>
+</tr>
+<tr>
+  <td class="label">2WikiMQA</td><td class="label">b64_len512_none</td>
+  <td class="num delta-neg">−7.8%</td>
+  <td class="num delta-pos">+0.005</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.31×</td>
+</tr>
+
+<tr>
+  <td class="label">MuSiQue</td><td class="label">b512_len512_none</td>
+  <td class="num delta-neg">−5.7%</td>
+  <td class="num delta-neg">−0.045</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.41×</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td><td class="label">b512_len512_silu</td>
+  <td class="num delta-neg">−10.0%</td>
+  <td class="num delta-neg">−0.030</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.41×</td>
+</tr>
+<tr>
+  <td class="label">MuSiQue</td><td class="label">b64_len512_none</td>
+  <td class="num delta-neg">−14.8%</td>
+  <td class="num delta-neg">−0.020</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.49×</td>
+</tr>
+
+<tr>
+  <td class="label">NarrativeQA</td><td class="label">b512_len512_none</td>
+  <td class="num delta-pos">+0.2%</td>
+  <td class="num delta-pos">+0.010</td>
+  <td class="num sep delta-pos">−0.004</td>
+  <td class="num delta-pos">−0.031</td>
+  <td class="num sep delta-pos">1.42×</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td><td class="label">b512_len512_silu</td>
+  <td class="num delta-pos">+4.6%</td>
+  <td class="num delta-pos">+0.005</td>
+  <td class="num sep delta-pos">−0.008</td>
+  <td class="num delta-pos">−0.060</td>
+  <td class="num sep delta-pos">1.41×</td>
+</tr>
+<tr>
+  <td class="label">NarrativeQA</td><td class="label">b64_len512_none</td>
+  <td class="num delta-neg">−7.9%</td>
+  <td class="num delta-pos">+0.025</td>
+  <td class="num sep delta-neg">+0.001</td>
+  <td class="num delta-neg">+0.005</td>
+  <td class="num sep delta-pos">1.42×</td>
+</tr>
+
+<tr>
+  <td class="label">XSum (ROUGE-L)</td><td class="label">b512_len512_none</td>
+  <td class="num delta-neg">−5.3%</td>
+  <td class="num delta-neg">−0.005</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.04×</td>
+</tr>
+<tr>
+  <td class="label">XSum (ROUGE-L)</td><td class="label">b512_len512_silu</td>
+  <td class="num delta-neg">−5.2%</td>
+  <td class="num delta-neg">−0.015</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.04×</td>
+</tr>
+<tr>
+  <td class="label">XSum (ROUGE-L)</td><td class="label">b64_len512_none</td>
+  <td class="num delta-neg">−7.1%</td>
+  <td class="num delta-pos">+0.010</td>
+  <td class="num sep">—</td><td class="num">—</td>
+  <td class="num sep delta-pos">1.04×</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+
+<div class="note-box">
+  <strong>Key Observations:</strong><br>
+  • <strong>Inference loss paradox:</strong> On HotpotQA, adapter models have lower NLL (1.002) than the no-adapter baseline (1.054). The adapter's compression appears to act as a mild regularizer, producing token distributions that are actually closer to the reference answers. This effect is consistent across adapter variants.<br>
+  • <strong>LLM eval vs F1 disagreement:</strong> On several tasks (HotpotQA b64, 2WikiMQA b64, NarrativeQA b64), the LLM judge scores the adapter higher than baseline while F1 scores it lower. This reflects F1's sensitivity to verbosity vs the judge's focus on semantic correctness.<br>
+  • <strong>Inference loss only available for HotpotQA and NarrativeQA</strong> (same-region, variants with reference scoring enabled). Missing entries (—) indicate reference scoring was not run for that configuration.
+</div>
+
+</body>
+</html>
